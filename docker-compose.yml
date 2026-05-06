@@ -1,0 +1,73 @@
+version: '3.8'
+
+services:
+  # Backend FastAPI
+  backend:
+    build: ./backend
+    container_name: dq_backend
+    ports:
+      - "8000:8000"
+    volumes:
+      - ./backend/app:/app
+      - ./data:/data
+    environment:
+      - OLLAMA_HOST=http://ollama:11434
+      - CHROMA_HOST=chromadb
+      - CHROMA_PORT=8000
+    depends_on:
+      - ollama
+      - chromadb
+    networks:
+      - dq_network
+    restart: unless-stopped
+
+  # Frontend Streamlit
+  frontend:
+    build: ./frontend
+    container_name: dq_frontend
+    ports:
+      - "8501:8501"
+    volumes:
+      - ./frontend:/app
+    environment:
+      - BACKEND_URL=http://backend:8000
+    depends_on:
+      - backend
+    networks:
+      - dq_network
+    restart: unless-stopped
+
+  # Ollama (LLM local)
+  ollama:
+    image: ollama/ollama:latest
+    container_name: dq_ollama
+    ports:
+      - "11434:11434"
+    volumes:
+      - ollama_data:/root/.ollama
+    networks:
+      - dq_network
+    restart: unless-stopped
+
+  # ChromaDB (Vector database pour RAG)
+  chromadb:
+    image: chromadb/chroma:latest
+    container_name: dq_chromadb
+    ports:
+      - "8001:8000"
+    volumes:
+      - chroma_data:/chroma/chroma
+    environment:
+      - IS_PERSISTENT=TRUE
+      - ANONYMIZED_TELEMETRY=FALSE
+    networks:
+      - dq_network
+    restart: unless-stopped
+
+volumes:
+  ollama_data:
+  chroma_data:
+
+networks:
+  dq_network:
+    driver: bridge

@@ -1,3 +1,13 @@
-# Data-Quality---Insight-Agent-pour-fichiers-CSV-m-tiers
+# 📊 Data Quality & Insight Agent
 
-Agent IA local pour nettoyer et analyser des fichiers CSV métiers, générer des statistiques, visualisations et insights texte, avec RAG et LLM local via Ollama, entièrement dockerisé
+Agent IA pour analyser et nettoyer des CSV métier.
+
+## 🚀 Démarrage
+
+```bash
+docker-compose up --build
+```
+
+## 👥 Équipe
+- Backend : Harini
+- Frontend : Anaïs
