@@ -7,8 +7,8 @@ from app.services.data_quality import DataQualityService
 
 router = APIRouter(prefix="/api", tags=["Analysis"])
 
-UPLOAD_DIR = Path("../data/uploads")  # ← Ajoute ../
-CLEANED_DIR = Path("../data/cleaned")  # ← Ajoute ../
+UPLOAD_DIR = Path("../data/uploads")  # chemin vers les fichiers uploadés
+CLEANED_DIR = Path("../data/cleaned")  # chemin vers les fichiers nettoyés
 CLEANED_DIR.mkdir(parents=True, exist_ok=True)
 
 
@@ -16,31 +16,35 @@ CLEANED_DIR.mkdir(parents=True, exist_ok=True)
 async def analyze_csv(filename: str):
     """
     Analyse la qualité d'un fichier CSV uploadé
-    
+
     Args:
         filename: Nom du fichier CSV à analyser
-        
+
     Returns:
         Rapport de qualité des données
     """
     file_path = UPLOAD_DIR / filename
-    
+
     if not file_path.exists():
         raise HTTPException(status_code=404, detail=f"Fichier '{filename}' introuvable")
-    
+
     try:
-        # Lire le CSV
-        df = pd.read_csv(file_path)
-        
+        # Lire le CSV de manière tolérante (ignore les lignes mal formées)
+        df = pd.read_csv(
+            file_path,
+            on_bad_lines="skip",   # ignore les lignes avec trop/pas assez de colonnes
+            engine="python"        # parseur plus flexible
+        )
+
         # Analyser la qualité
         quality_report = DataQualityService.analyze_quality(df)
-        
+
         return {
             "filename": filename,
             "analyzed_at": datetime.now().isoformat(),
-            "quality_report": quality_report
+            "quality_report": quality_report,
         }
-        
+
     except Exception as e:
         raise HTTPException(status_code=500, detail=f"Erreur lors de l'analyse: {str(e)}")
 
@@ -49,41 +53,45 @@ async def analyze_csv(filename: str):
 async def clean_csv(filename: str, remove_duplicates: bool = True):
     """
     Nettoie un fichier CSV et sauvegarde la version nettoyée
-    
+
     Args:
         filename: Nom du fichier CSV à nettoyer
         remove_duplicates: Supprimer les doublons (défaut: True)
-        
+
     Returns:
         Rapport de nettoyage + nom du fichier nettoyé
     """
     file_path = UPLOAD_DIR / filename
-    
+
     if not file_path.exists():
         raise HTTPException(status_code=404, detail=f"Fichier '{filename}' introuvable")
-    
+
     try:
-        # Lire le CSV
-        df = pd.read_csv(file_path)
-        
+        # Lire le CSV de manière tolérante
+        df = pd.read_csv(
+            file_path,
+            on_bad_lines="skip",
+            engine="python"
+        )
+
         # Nettoyer les données
         df_cleaned, cleaning_report = DataQualityService.clean_data(df, remove_duplicates)
-        
+
         # Générer le nom du fichier nettoyé
         timestamp = datetime.now().strftime("%Y%m%d_%H%M%S")
         cleaned_filename = f"{timestamp}_cleaned_{filename}"
         cleaned_path = CLEANED_DIR / cleaned_filename
-        
+
         # Sauvegarder le fichier nettoyé
         df_cleaned.to_csv(cleaned_path, index=False)
-        
+
         return {
             "original_file": filename,
             "cleaned_file": cleaned_filename,
             "cleaned_path": str(cleaned_path),
             "cleaned_at": datetime.now().isoformat(),
-            "cleaning_report": cleaning_report
+            "cleaning_report": cleaning_report,
         }
-        
+
     except Exception as e:
         raise HTTPException(status_code=500, detail=f"Erreur lors du nettoyage: {str(e)}")
