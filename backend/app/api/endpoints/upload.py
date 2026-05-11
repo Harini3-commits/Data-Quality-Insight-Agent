@@ -6,7 +6,7 @@ from datetime import datetime
 
 router = APIRouter()
 
-UPLOAD_DIR = Path("data/uploads")
+UPLOAD_DIR = Path("../data/uploads")  # ← Ajoute ../
 UPLOAD_DIR.mkdir(parents=True, exist_ok=True)
 
 @router.post("/upload")

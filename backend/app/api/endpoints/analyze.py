@@ -1,0 +1,89 @@
+from fastapi import APIRouter, HTTPException
+from pathlib import Path
+import pandas as pd
+from datetime import datetime
+
+from app.services.data_quality import DataQualityService
+
+router = APIRouter(prefix="/api", tags=["Analysis"])
+
+UPLOAD_DIR = Path("../data/uploads")  # ← Ajoute ../
+CLEANED_DIR = Path("../data/cleaned")  # ← Ajoute ../
+CLEANED_DIR.mkdir(parents=True, exist_ok=True)
+
+
+@router.get("/analyze/{filename}")
+async def analyze_csv(filename: str):
+    """
+    Analyse la qualité d'un fichier CSV uploadé
+    
+    Args:
+        filename: Nom du fichier CSV à analyser
+        
+    Returns:
+        Rapport de qualité des données
+    """
+    file_path = UPLOAD_DIR / filename
+    
+    if not file_path.exists():
+        raise HTTPException(status_code=404, detail=f"Fichier '{filename}' introuvable")
+    
+    try:
+        # Lire le CSV
+        df = pd.read_csv(file_path)
+        
+        # Analyser la qualité
+        quality_report = DataQualityService.analyze_quality(df)
+        
+        return {
+            "filename": filename,
+            "analyzed_at": datetime.now().isoformat(),
+            "quality_report": quality_report
+        }
+        
+    except Exception as e:
+        raise HTTPException(status_code=500, detail=f"Erreur lors de l'analyse: {str(e)}")
+
+
+@router.post("/clean/{filename}")
+async def clean_csv(filename: str, remove_duplicates: bool = True):
+    """
+    Nettoie un fichier CSV et sauvegarde la version nettoyée
+    
+    Args:
+        filename: Nom du fichier CSV à nettoyer
+        remove_duplicates: Supprimer les doublons (défaut: True)
+        
+    Returns:
+        Rapport de nettoyage + nom du fichier nettoyé
+    """
+    file_path = UPLOAD_DIR / filename
+    
+    if not file_path.exists():
+        raise HTTPException(status_code=404, detail=f"Fichier '{filename}' introuvable")
+    
+    try:
+        # Lire le CSV
+        df = pd.read_csv(file_path)
+        
+        # Nettoyer les données
+        df_cleaned, cleaning_report = DataQualityService.clean_data(df, remove_duplicates)
+        
+        # Générer le nom du fichier nettoyé
+        timestamp = datetime.now().strftime("%Y%m%d_%H%M%S")
+        cleaned_filename = f"{timestamp}_cleaned_{filename}"
+        cleaned_path = CLEANED_DIR / cleaned_filename
+        
+        # Sauvegarder le fichier nettoyé
+        df_cleaned.to_csv(cleaned_path, index=False)
+        
+        return {
+            "original_file": filename,
+            "cleaned_file": cleaned_filename,
+            "cleaned_path": str(cleaned_path),
+            "cleaned_at": datetime.now().isoformat(),
+            "cleaning_report": cleaning_report
+        }
+        
+    except Exception as e:
+        raise HTTPException(status_code=500, detail=f"Erreur lors du nettoyage: {str(e)}")
