@@ -1,6 +1,6 @@
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
-from app.api.endpoints import upload, analyze, checks 
+from app.api.endpoints import upload, analyze, checks, analytics
 
 app = FastAPI(
     title="Data Quality & Insight Agent API",
@@ -21,6 +21,7 @@ app.add_middleware(
 app.include_router(upload.router)
 app.include_router(analyze.router)
 app.include_router(checks.router)
+app.include_router(analytics.router)
 
 @app.get("/")
 async def root():
