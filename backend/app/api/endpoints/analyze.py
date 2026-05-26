@@ -1,9 +1,11 @@
 from fastapi import APIRouter, HTTPException
+from fastapi.responses import FileResponse
 from pathlib import Path
 import pandas as pd
 from datetime import datetime
 
 from app.services.data_quality import DataQualityService
+
 
 router = APIRouter(prefix="/api", tags=["Analysis"])
 
@@ -95,3 +97,29 @@ async def clean_csv(filename: str, remove_duplicates: bool = True):
 
     except Exception as e:
         raise HTTPException(status_code=500, detail=f"Erreur lors du nettoyage: {str(e)}")
+
+
+@router.get("/clean/{cleaned_filename}/download")
+async def download_cleaned_csv(cleaned_filename: str):
+    """
+    Permet de télécharger un fichier CSV nettoyé.
+
+    Args:
+        cleaned_filename: Nom du fichier nettoyé (par ex. '20260522_102000_cleaned_auto-ecole-eleves.csv')
+
+    Returns:
+        Le fichier CSV en téléchargement
+    """
+    cleaned_path = CLEANED_DIR / cleaned_filename
+
+    if not cleaned_path.exists():
+        raise HTTPException(
+            status_code=404,
+            detail=f"Fichier nettoyé '{cleaned_filename}' introuvable"
+        )
+
+    return FileResponse(
+        path=cleaned_path,
+        media_type="text/csv",
+        filename=cleaned_filename,
+    )
